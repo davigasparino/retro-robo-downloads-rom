@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retro Robo · Downloads de ROM</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%237c5cff'/><path d='M9 12h14v10H9z M12 9h2v3h-2z M18 9h2v3h-2z' fill='white'/><circle cx='13' cy='17' r='1.6' fill='%237c5cff'/><circle cx='19' cy='17' r='1.6' fill='%237c5cff'/></svg>">
+<link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="lateral">
+    <div class="marca">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M9 12h14v10H9z M12 9h2v3h-2z M18 9h2v3h-2z"/><circle cx="13" cy="17" r="1.6"/><circle cx="19" cy="17" r="1.6"/></svg>
+      </span>
+      <div><strong>Retro Robo</strong><small>Downloads de ROM</small></div>
+    </div>
+    <nav>
+      <button class="nav ativo" data-tela="download"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download</button>
+      <button class="nav" data-tela="historico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Histórico</button>
+      <button class="nav" data-tela="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg>Configurações</button>
+    </nav>
+    <div class="rodape-lateral">
+      <div id="pilula" class="pilula parado"><span class="ponto"></span><span id="pilula-texto">Parado</span></div>
+      <button id="abrir-pasta" class="link-pasta" title="Abrir a pasta de destino">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span id="pasta-atual">—</span>
+      </button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ================================================= DOWNLOAD -->
+    <section id="tela-download" class="tela ativa">
+      <header class="cabecalho">
+        <div><h1>Download</h1><p>Escolha o console e as páginas da listagem. Os arquivos já baixados são pulados.</p></div>
+      </header>
+
+      <div class="grade-download">
+        <form id="form-download" class="cartao" autocomplete="off">
+          <h2>Nova varredura</h2>
+          <label class="campo">
+            <span>Console</span>
+            <select id="console" required></select>
+            <small id="console-aviso" class="dica"></small>
+          </label>
+          <div class="linha">
+            <label class="campo"><span>Página inicial</span><input id="inicio" type="number" min="1" value="1" required></label>
+            <label class="campo"><span>Página final</span><input id="fim" type="number" min="1" value="1" disabled></label>
+          </div>
+          <div class="linha alinhada">
+            <label class="chave"><input id="ate-o-fim" type="checkbox" checked><span class="trilho"></span>Até a última página</label>
+            <button type="button" id="ver-paginas" class="botao fantasma pequeno">Quantas páginas?</button>
+          </div>
+          <small id="paginas-info" class="dica"></small>
+
+          <div class="separador"></div>
+          <label class="campo">
+            <span>Downloads ao mesmo tempo <b id="paralelo-valor">10</b></span>
+            <input id="paralelo" type="range" min="1" max="64" value="10">
+          </label>
+          <label class="campo">
+            <span>Espera entre visitas ao site (segundos)</span>
+            <input id="espera" type="number" min="0" max="60" step="0.1" value="0">
+            <small class="dica">0 = sem freio. Se aparecer erro 403 ou 429, aumente para 0.3 ou 0.5.</small>
+          </label>
+          <label class="chave"><input id="so-links" type="checkbox"><span class="trilho"></span>Só gerar a lista de links (não baixar)</label>
+
+          <div class="acoes">
+            <button type="submit" id="btn-iniciar" class="botao primario">
+              <svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>Iniciar
+            </button>
+            <button type="button" id="btn-pausar" class="botao" disabled>
+              <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pausar</span>
+            </button>
+            <button type="button" id="btn-parar" class="botao perigo" disabled>
+              <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Parar
+            </button>
+          </div>
+        </form>
+
+        <div class="coluna">
+          <div class="cartao progresso">
+            <div class="progresso-topo">
+              <div>
+                <h2 id="prog-titulo">Nada em andamento</h2>
+                <p id="prog-sub" class="sub">Configure ao lado e clique em Iniciar.</p>
+              </div>
+              <strong id="prog-pct" class="pct">0%</strong>
+            </div>
+            <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="prog-titulo">
+              <div id="barra" class="barra-cheia"></div>
+            </div>
+            <dl class="metricas">
+              <div><dt>Tempo</dt><dd id="m-tempo">—</dd></div>
+              <div><dt>Ritmo</dt><dd id="m-ritmo">—</dd></div>
+              <div><dt>Falta</dt><dd id="m-falta">—</dd></div>
+              <div><dt>Baixado</dt><dd id="m-bytes">—</dd></div>
+            </dl>
+          </div>
+
+          <div class="tiles">
+            <div class="tile s-baixado"><span class="tile-rotulo"><i class="icone ok"></i>Baixados</span><strong id="c-baixado">0</strong></div>
+            <div class="tile s-existia"><span class="tile-rotulo"><i class="icone existia"></i>Já existiam</span><strong id="c-existia">0</strong></div>
+            <div class="tile s-semlink"><span class="tile-rotulo"><i class="icone aviso"></i>Sem link</span><strong id="c-semlink">0</strong></div>
+            <div class="tile s-erro"><span class="tile-rotulo"><i class="icone erro"></i>Erros</span><strong id="c-erro">0</strong></div>
+          </div>
+
+          <div class="cartao atividade">
+            <div class="atividade-topo">
+              <h2>Atividade</h2>
+              <label class="chave pequena"><input id="so-problemas" type="checkbox"><span class="trilho"></span>Só problemas</label>
+            </div>
+            <ol id="log" class="log" aria-live="polite"></ol>
+            <p id="log-vazio" class="vazio">Os jogos aparecem aqui conforme são processados.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================= HISTORICO -->
+    <section id="tela-historico" class="tela">
+      <header class="cabecalho">
+        <div><h1>Histórico</h1><p>Último resultado de cada jogo, lido do <code>relatorio.csv</code> da pasta de destino.</p></div>
+        <button id="btn-repetir" class="botao primario"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg>Tentar de novo os erros</button>
+      </header>
+      <div class="filtros">
+        <select id="h-console"><option value="">Todos os consoles</option></select>
+        <div id="h-status" class="segmentos" role="group" aria-label="Filtrar por resultado">
+          <button data-status="" class="ativo">Todos <b data-n="todos">0</b></button>
+          <button data-status="baixado">Baixados <b data-n="baixado">0</b></button>
+          <button data-status="ja existia">Já existiam <b data-n="ja existia">0</b></button>
+          <button data-status="link nao encontrado">Sem link <b data-n="link nao encontrado">0</b></button>
+          <button data-status="erro">Erros <b data-n="erro">0</b></button>
+          <button data-status="so link">Só link <b data-n="so link">0</b></button>
+        </div>
+        <input id="h-busca" type="search" placeholder="Buscar jogo…">
+      </div>
+      <div class="cartao tabela-cartao">
+        <table class="tabela">
+          <thead><tr><th>Resultado</th><th>Jogo</th><th>Console</th><th class="num">Página</th><th>Arquivo</th></tr></thead>
+          <tbody id="h-linhas"></tbody>
+        </table>
+        <p id="h-vazio" class="vazio">Nada por aqui ainda.</p>
+        <p id="h-rodape" class="rodape-tabela"></p>
+      </div>
+    </section>
+
+    <!-- ================================================= CONFIG -->
+    <section id="tela-config" class="tela">
+      <header class="cabecalho">
+        <div><h1>Configurações</h1><p>Salvas em <code>config.json</code>, na pasta do projeto. Valem para a interface e para a linha de comando.</p></div>
+        <div class="acoes-topo">
+          <button id="cfg-restaurar" class="botao fantasma">Restaurar padrão</button>
+          <button id="cfg-salvar" class="botao primario">Salvar</button>
+        </div>
+      </header>
+      <div id="cfg-erros" class="alerta erro" hidden></div>
+
+      <form id="form-config" class="grade-config" autocomplete="off">
+        <div class="cartao">
+          <h2>Destino</h2>
+          <div class="campo"><label for="cfg-pasta">Pasta onde salvar</label>
+            <div class="linha"><input id="cfg-pasta" data-cfg="download.pasta" type="text" spellcheck="false" class="mono">
+              <button type="button" id="cfg-escolher" class="botao">Escolher…</button></div>
+            <small class="dica">Cada computador guarda a sua (ex.: <code>D:\retro-games-rom-downloads</code> no Windows, <code>/Users/voce/ROMs</code> no Mac). O <code>relatorio.csv</code> também fica aqui.</small></div>
+          <label class="chave"><input data-cfg="download.subpasta_por_console" type="checkbox"><span class="trilho"></span>Separar em uma subpasta por console</label>
+          <small class="dica">Com isso ligado, os arquivos que já estão na pasta principal não são reconhecidos e seriam baixados de novo.</small>
+        </div>
+
+        <div class="cartao">
+          <h2>Velocidade e confiabilidade</h2>
+          <div class="linha">
+            <label class="campo"><span>Downloads ao mesmo tempo</span><input data-cfg="download.paralelo" type="number" min="1" max="64"></label>
+            <label class="campo"><span>Espera entre visitas (s)</span><input data-cfg="download.espera" type="number" min="0" max="60" step="0.1"></label>
+          </div>
+          <div class="linha tres">
+            <label class="campo"><span>Tentativas</span><input data-cfg="download.tentativas" type="number" min="1" max="10"></label>
+            <label class="campo"><span>Tempo limite página (s)</span><input data-cfg="download.timeout_pagina" type="number" min="5" max="300"></label>
+            <label class="campo"><span>Tempo limite arquivo (s)</span><input data-cfg="download.timeout_arquivo" type="number" min="10" max="3600"></label>
+          </div>
+          <small class="dica">Quando o site falha (queda de rede, 403, 429, 5xx), o robô espera um pouco e tenta de novo, até o número de tentativas.</small>
+          <label class="campo"><span>Extensões de arquivo aceitas</span><input data-cfg="download.extensoes" type="text" class="mono" spellcheck="false">
+            <small class="dica">Separe por espaço ou vírgula.</small></label>
+        </div>
+
+        <div class="cartao largo">
+          <div class="cartao-topo">
+            <h2>Site de origem</h2>
+            <div class="teste">
+              <select id="cfg-console-teste"></select>
+              <button type="button" id="cfg-testar" class="botao pequeno">Testar com estes valores</button>
+            </div>
+          </div>
+          <p class="sub">Use <code>{base}</code>, <code>{console}</code> e <code>{pagina}</code> nas URLs. Os padrões são expressões regulares aplicadas ao caminho dos links.</p>
+          <div id="cfg-teste-resultado" class="resultado-teste" hidden></div>
+          <div class="linha">
+            <label class="campo"><span>URL base</span><input data-cfg="site.url_base" type="url" class="mono" spellcheck="false"></label>
+            <label class="campo"><span>Lista de consoles</span><input data-cfg="site.url_consoles" type="text" class="mono" spellcheck="false"></label>
+          </div>
+          <label class="campo"><span>Página de listagem</span><input data-cfg="site.url_listagem" type="text" class="mono" spellcheck="false"></label>
+          <div class="linha tres">
+            <label class="campo"><span>Padrão do link de jogo</span><input data-cfg="site.padrao_jogo" type="text" class="mono" spellcheck="false"></label>
+            <label class="campo"><span>Padrão da paginação</span><input data-cfg="site.padrao_paginacao" type="text" class="mono" spellcheck="false"></label>
+            <label class="campo"><span>Padrão do console</span><input data-cfg="site.padrao_console" type="text" class="mono" spellcheck="false"></label>
+          </div>
+          <div class="linha">
+            <label class="campo"><span>User-Agent</span><input data-cfg="site.user_agent" type="text" class="mono" spellcheck="false"></label>
+            <label class="campo"><span>Idioma (Accept-Language)</span><input data-cfg="site.idioma" type="text" class="mono" spellcheck="false"></label>
+          </div>
+        </div>
+
+        <div class="cartao">
+          <h2>Interface</h2>
+          <div class="linha">
+            <label class="campo"><span>Console padrão</span><input data-cfg="interface.console_padrao" type="text" class="mono" spellcheck="false"></label>
+            <label class="campo"><span>Porta</span><input data-cfg="interface.porta" type="number" min="1024" max="65535"></label>
+          </div>
+          <small class="dica">Mudar a porta só vale depois de abrir a interface de novo.</small>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+<div id="avisos" class="avisos" aria-live="assertive"></div>
+<script src="/web/app.js"></script>
+</body>
+</html>
