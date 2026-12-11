@@ -33,9 +33,10 @@ Se o PowerShell disser que a execução de scripts está desabilitada, pule a at
 
 ```powershell
 python robo.py --inicio 1 --fim 1                 # baixa só a página 1
-python robo.py --inicio 1 --fim 133               # baixa todas as páginas
+python robo.py --inicio 1 --fim ultima            # baixa todas as páginas
+python robo.py --inicio 39 --fim ultima           # da página 39 até o final
 python robo.py --inicio 1 --fim 5 --so-links      # só gera o CSV com os links, sem baixar
-python robo.py --inicio 1 --fim 133 --paralelo 10 --espera 1
+python robo.py --inicio 1 --fim ultima --paralelo 10 --espera 1
 ```
 
 ### Opções
@@ -43,9 +44,9 @@ python robo.py --inicio 1 --fim 133 --paralelo 10 --espera 1
 | Opção | Padrão | O que faz |
 |---|---|---|
 | `--inicio` | `1` | Primeira página da listagem |
-| `--fim` | `1` | Última página da listagem |
+| `--fim` | `1` | Última página da listagem. Use `ultima` para ir até o final (o robô lê o número na paginação do site) |
 | `--console` | `snes` | Console no site (`snes`, `gba`, `n64`, `nds`, `ps-1`...) |
-| `--saida` | `../ROM` | Pasta onde salvar, relativa à pasta do projeto |
+| `--saida` | `D:\retro-games-rom-downloads` | Pasta onde salvar |
 | `--paralelo` | `5` | Quantos downloads ao mesmo tempo |
 | `--espera` | `2` | Segundos entre cada visita às páginas do site (somando todos os downloads) |
 | `--so-links` | — | Não baixa nada, só registra os links no CSV |
@@ -58,7 +59,7 @@ Diminuir demais o `--espera` aumenta a chance de bloqueio pelo Cloudflare do sit
 
 ## Resultado
 
-- Os arquivos vão para a pasta de saída (padrão `../ROM`).
+- Os arquivos vão para a pasta de saída (padrão `D:\retro-games-rom-downloads`).
 - O `relatorio.csv` fica na mesma pasta, separado por `;`, com as colunas `pagina`, `titulo`, `url_jogo`, `url_arquivo`, `status` e `arquivo`.
 - Os status possíveis são `baixado`, `ja existia`, `so link`, `link nao encontrado` e `erro: ...`.
 

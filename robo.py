@@ -11,7 +11,8 @@ Instalar:
 
 Exemplos:
     python robo.py --inicio 25 --fim 25          # so a pagina 25
-    python robo.py --inicio 1 --fim 133          # todas as paginas
+    python robo.py --inicio 1 --fim ultima       # todas as paginas
+    python robo.py --inicio 39 --fim ultima      # da pagina 39 ate o final
     python robo.py --inicio 25 --fim 30 --so-links   # so lista os links, sem baixar
     python robo.py --inicio 1 --fim 10 --paralelo 10 --espera 1
 """
@@ -40,7 +41,7 @@ HEADERS = {
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
 }
 
-PASTA_PADRAO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ROM"))
+PASTA_PADRAO = r"D:\retro-games-rom-downloads"
 
 EXTENSOES = (".zip", ".7z", ".rar", ".sfc", ".smc")
 JS_LINK_RE = re.compile(
@@ -68,6 +69,24 @@ def links_dos_jogos(sessao, console, pagina):
             vistos.add(href)
             links.append(href)
     return links
+
+
+def ultima_pagina(sessao, console):
+    """Le a paginacao da primeira pagina da listagem e devolve o numero da ultima pagina."""
+    s, _ = sopa(sessao, LISTA_URL.format(console=console, n=1))
+    padrao = re.compile(r"/pt/roms/%s/page/(\d+)" % re.escape(console))
+    numeros = [int(m.group(1)) for a in s.find_all("a", href=True) if (m := padrao.search(a["href"]))]
+    return max(numeros, default=1)
+
+
+def pagina_fim(valor):
+    """Aceita um numero ou 'ultima' (vai ate a ultima pagina do console)."""
+    if valor.lower() in ("ultima", "última"):
+        return None
+    try:
+        return int(valor)
+    except ValueError:
+        raise argparse.ArgumentTypeError("use um numero ou 'ultima'")
 
 
 # ---------------------------------------------------------------- download
@@ -179,8 +198,9 @@ def main():
     p = argparse.ArgumentParser(description="Robo de varredura do Retrostic")
     p.add_argument("--console", default="snes")
     p.add_argument("--inicio", type=int, default=1, help="primeira pagina da listagem")
-    p.add_argument("--fim", type=int, default=1, help="ultima pagina da listagem")
-    p.add_argument("--saida", default=PASTA_PADRAO, help="pasta onde salvar (padrao: ../ROM ao lado do projeto)")
+    p.add_argument("--fim", type=pagina_fim, default=1,
+                   help="ultima pagina da listagem, ou 'ultima' para ir ate o final")
+    p.add_argument("--saida", default=PASTA_PADRAO, help=r"pasta onde salvar (padrao: D:\retro-games-rom-downloads)")
     p.add_argument("--espera", type=float, default=2.0, help="segundos entre requisicoes")
     p.add_argument("--so-links", action="store_true", help="nao baixa, so gera o CSV")
     p.add_argument("--paralelo", type=int, default=5, help="quantos downloads ao mesmo tempo")
@@ -193,6 +213,11 @@ def main():
     sessao = nova_sessao()
     trava_csv = threading.Lock()
     limitador = Limitador(a.espera)
+
+    if a.fim is None:
+        limitador.aguardar()
+        a.fim = ultima_pagina(sessao, a.console)
+        print(f"Ultima pagina de {a.console}: {a.fim}", flush=True)
 
     def processar(pagina, url_jogo, w, fcsv):
         s = sessao_da_thread()
