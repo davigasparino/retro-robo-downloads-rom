@@ -5,3 +5,5 @@ __pycache__/
 ROM/
 roms/
 relatorio.csv
+config.json
+config.json.tmp
