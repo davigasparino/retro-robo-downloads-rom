@@ -49,10 +49,82 @@ def console_da_url(url_jogo):
     return partes[-2] if len(partes) >= 2 else ""
 
 
+# ---------------------------------------------------------------- arquivos .part
+IDADE_PART_ESQUECIDO = 10 * 60  # um download ativo grava o tempo todo; parado ha 10 min e sobra de execucao antiga
+
+
+def limpar_parts_antigos(pasta):
+    """Apaga .part esquecidos por execucoes que foram encerradas a forca. Devolve (quantidade, bytes)."""
+    limite = time.time() - IDADE_PART_ESQUECIDO
+    n = total = 0
+    for raiz, _, arquivos in os.walk(pasta):
+        for nome in arquivos:
+            if not nome.endswith(".part"):
+                continue
+            caminho = os.path.join(raiz, nome)
+            try:
+                info = os.stat(caminho)
+                if info.st_mtime < limite:
+                    os.remove(caminho)
+                    n, total = n + 1, total + info.st_size
+            except OSError:
+                pass  # em uso por outro robo ou sumiu: deixa
+    return n, total
+
+
+_robos = set()
+_trava_robos = threading.Lock()
+
+
+def parar_todos(espera=4.0):
+    """Para todos os robos deste processo e apaga os .part em andamento (ao fechar a janela, Ctrl+C...)."""
+    with _trava_robos:
+        robos = list(_robos)
+    for r in robos:
+        r.parar()
+    limite = time.monotonic() + espera
+    while time.monotonic() < limite and any(r._partes for r in robos):
+        time.sleep(0.1)
+    for r in robos:
+        for caminho in list(r._partes):
+            try:
+                os.remove(caminho)
+            except OSError:
+                pass
+
+
+def ao_encerrar_processo(acao):
+    """Chama acao() quando a janela do terminal e fechada, o usuario sai do sistema ou o processo e terminado."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        tipo = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)
+
+        def tratador(evento):
+            if evento in (2, 5, 6):  # fechar janela, logoff, desligar
+                acao()
+            return False  # segue o tratamento normal (Ctrl+C continua virando KeyboardInterrupt)
+
+        ao_encerrar_processo._ref = tipo(tratador)  # precisa ficar vivo
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(ao_encerrar_processo._ref, True)
+    else:
+        import signal
+
+        def tratador(sinal, quadro):
+            acao()
+            os._exit(1)
+
+        for nome in ("SIGHUP", "SIGTERM"):
+            if hasattr(signal, nome):
+                signal.signal(getattr(signal, nome), tratador)
+
+
 class Robo:
     def __init__(self, cfg, ao_evento=None):
         self.cfg = cfg
         self.ao_evento = ao_evento or (lambda e: None)
+        self._partes = set()  # .part sendo gravados agora
         self._parar = threading.Event()
         self._pausa = threading.Event()
         self._local = threading.local()
@@ -291,6 +363,7 @@ class Robo:
                 return caminho, "ja existia", 0
             tmp = f"{caminho}.{threading.get_ident()}.part"
             total = 0
+            self._partes.add(tmp)
             try:
                 with open(tmp, "wb") as f:
                     for bloco in r.iter_content(256 * 1024):
@@ -303,8 +376,11 @@ class Robo:
                     raise IOError(f"arquivo incompleto ({total} de {esperado} bytes)")
                 os.replace(tmp, caminho)
             finally:
-                if os.path.exists(tmp):
-                    os.remove(tmp)
+                try:
+                    if os.path.exists(tmp):
+                        os.remove(tmp)
+                finally:
+                    self._partes.discard(tmp)
             return caminho, "baixado", total
 
     # ------------------------------------------------------------ execucao
@@ -347,6 +423,9 @@ class Robo:
     def _rodar(self, itens, so_links):
         cfg = self.cfg
         os.makedirs(cfg["download"]["pasta"], exist_ok=True)
+        n, tam = limpar_parts_antigos(cfg["download"]["pasta"])
+        if n:
+            self.ao_evento({"tipo": "aviso", "msg": f"Apaguei {n} arquivo(s) .part de execucoes interrompidas ({tam / 1024 ** 2:,.0f} MB)"})
         caminho_csv = caminho_relatorio(cfg)
         novo = not os.path.exists(caminho_csv)
         trava_csv = threading.Lock()
@@ -382,6 +461,8 @@ class Robo:
             if novo:
                 w.writerow(COLUNAS)
             pool = ThreadPoolExecutor(max_workers=paralelo)
+            with _trava_robos:
+                _robos.add(self)
             try:
                 for pagina, url_jogo in itens:
                     while not vagas.acquire(timeout=0.2):
@@ -390,10 +471,16 @@ class Robo:
                     pool.submit(processar, pagina, url_jogo, w, fcsv)
             except Parado:
                 resumo["motivo"] = "parado"
+            except KeyboardInterrupt:
+                self.ao_evento({"tipo": "aviso", "msg": "Parando e apagando os arquivos pela metade..."})
+                self.parar()  # os downloads em andamento param no proximo bloco e apagam o .part
+                raise
             except Exception as e:
                 resumo.update(motivo="erro", msg=str(e))
             finally:
                 pool.shutdown(wait=True)
+                with _trava_robos:
+                    _robos.discard(self)
         if self._parar.is_set():
             resumo["motivo"] = "parado"
         return resumo

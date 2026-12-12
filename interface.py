@@ -16,7 +16,7 @@ from collections import deque
 from flask import Flask, abort, jsonify, request, send_from_directory
 
 import config
-from motor import STATUS_REPETIR, Robo, console_da_url, ler_relatorio
+from motor import STATUS_REPETIR, Robo, ao_encerrar_processo, console_da_url, ler_relatorio, parar_todos
 
 PASTA_WEB = os.path.join(config.PASTA_PROJETO, "web")
 GRUPOS = ("baixado", "ja existia", "so link", "link nao encontrado", "erro")
@@ -351,9 +351,15 @@ def main():
     print(f"Interface do robo em {url}  (feche esta janela para encerrar)")
     if "--sem-navegador" not in sys.argv:
         threading.Timer(1.0, webbrowser.open, [url]).start()
+    ao_encerrar_processo(parar_todos)  # fechar a janela apaga os arquivos pela metade
     try:
         app.run(host="127.0.0.1", port=porta, threaded=True)
+    except KeyboardInterrupt:  # Ctrl+C: para os downloads e apaga os pedacos antes de sair
+        print("
+Encerrando...")
+        parar_todos()
     except OSError as e:
+        parar_todos()
         sys.exit(f"Nao consegui usar a porta {porta} ({e}). A interface ja esta aberta? Se nao, mude a porta no config.json.")
 
 

@@ -76,7 +76,9 @@ Com `espera` 0, quem manda na velocidade é o número de downloads ao mesmo temp
 
 ## Interromper e continuar
 
-Pare pela interface ou com `Ctrl+C` na linha de comando. Ao rodar de novo, os arquivos que já existem são pulados. Downloads interrompidos não deixam arquivo pela metade.
+Pare pela interface, com `Ctrl+C` ou fechando a janela do terminal: os downloads em andamento são cancelados e os pedaços (`.part`) apagados. Ao rodar de novo, os arquivos que já existem são pulados.
+
+Se o processo morrer de vez (queda de energia, processo finalizado pelo Gerenciador de Tarefas), os `.part` que sobrarem são apagados automaticamente na próxima execução (os que estão há mais de 10 minutos sem mudar).
 
 ## Arquivos
 

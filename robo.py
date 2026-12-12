@@ -18,7 +18,7 @@ import sys
 import threading
 
 import config
-from motor import Robo
+from motor import Robo, ao_encerrar_processo, parar_todos
 
 
 def pagina_fim(valor):
@@ -64,6 +64,7 @@ def main():
             elif t in ("aviso", "erro"):
                 print(f"  [{t}] {ev['msg']}", flush=True)
 
+    ao_encerrar_processo(parar_todos)  # fechar a janela tambem apaga os arquivos pela metade
     resumo = Robo(cfg, mostrar).executar(a.console, a.inicio, a.fim, a.so_links)
     if resumo["motivo"] == "erro":
         sys.exit(f"Erro: {resumo.get('msg')}")
@@ -74,4 +75,4 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         print("\nInterrompido.")
-        os._exit(1)  # encerra na hora, sem esperar os downloads em andamento
+        os._exit(1)  # o motor ja parou os downloads e apagou os .part; um 2o Ctrl+C sai na hora
