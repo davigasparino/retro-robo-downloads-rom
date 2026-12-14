@@ -355,8 +355,7 @@ def main():
     try:
         app.run(host="127.0.0.1", port=porta, threaded=True)
     except KeyboardInterrupt:  # Ctrl+C: para os downloads e apaga os pedacos antes de sair
-        print("
-Encerrando...")
+        print("Encerrando...")
         parar_todos()
     except OSError as e:
         parar_todos()
