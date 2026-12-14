@@ -47,7 +47,11 @@ PADRAO = {
         "tentativas": 3,
         "timeout_pagina": 30,
         "timeout_arquivo": 300,
-        "extensoes": [".zip", ".7z", ".rar", ".sfc", ".smc", ".gba", ".nds", ".z64", ".n64", ".nes", ".iso", ".chd"],
+        "extensoes": [
+            ".zip", ".7z", ".rar", ".sfc", ".smc", ".gba", ".nds", ".z64", ".n64", ".nes", ".iso", ".chd",
+            ".ws", ".wsc", ".gb", ".gbc", ".md", ".gen", ".sms", ".gg", ".pce", ".ngp", ".ngc", ".lnx",
+            ".a26", ".a78", ".vb", ".32x", ".bin", ".cue", ".cdi", ".gdi", ".cso", ".pbp",
+        ],
     },
     "interface": {
         "porta": 8765,

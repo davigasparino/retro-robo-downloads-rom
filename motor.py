@@ -66,6 +66,11 @@ class Robo:
         self.js_link_re = re.compile(
             r"""(?:window\.)?location(?:\.href)?\s*=\s*["']([^"']+?\.(?:%s))["']""" % alternativas, re.I
         )
+        # redirecionamento do contador para o servidor de arquivos, qualquer que seja a extensao
+        # (cada console usa a sua: .wsc, .gbc, .md...)
+        self.js_servidor_re = re.compile(
+            r"""(?:window\.)?location(?:\.href)?\s*=\s*["'](https?://downloads\.[^"']+/[^"'/]+\.[a-z0-9]{1,5})["']""", re.I
+        )
 
     # ------------------------------------------------------------ controle
     def parar(self):
@@ -206,10 +211,12 @@ class Robo:
             marca = " ".join([a.get("id", ""), " ".join(a.get("class", [])), a.get_text(" ", strip=True)]).lower()
             if "download-link" in marca or a.has_attr("download"):
                 return urljoin(url_atual, a["href"])
-        for script in s.find_all("script"):
-            m = self.js_link_re.search(script.string or script.get_text() or "")
-            if m:
-                return urljoin(url_atual, m.group(1))
+        scripts = [script.string or script.get_text() or "" for script in s.find_all("script")]
+        for padrao in (self.js_link_re, self.js_servidor_re):
+            for texto in scripts:
+                m = padrao.search(texto)
+                if m:
+                    return urljoin(url_atual, m.group(1))
         return None
 
     def _enviar_form_download(self, s, url_jogo):
