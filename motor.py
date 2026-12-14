@@ -25,6 +25,10 @@ class Parado(Exception):
     """O usuario pediu para parar."""
 
 
+class Incompleto(IOError):
+    """O servidor mandou menos bytes do que anunciou."""
+
+
 def caminho_relatorio(cfg):
     return os.path.join(cfg["download"]["pasta"], "relatorio.csv")
 
@@ -125,6 +129,8 @@ class Robo:
         self.cfg = cfg
         self.ao_evento = ao_evento or (lambda e: None)
         self._partes = set()  # .part sendo gravados agora
+        self._baixando = set()  # arquivos finais que alguma thread esta baixando
+        self._trava_nomes = threading.Lock()
         self._parar = threading.Event()
         self._pausa = threading.Event()
         self._local = threading.local()
@@ -351,16 +357,33 @@ class Robo:
         return pasta
 
     def baixar(self, url, pasta, referer):
-        """Baixa o arquivo para a pasta. Devolve (caminho, status, bytes)."""
+        """Baixa o arquivo para a pasta. Devolve (caminho, status, bytes).
+        Se a conexao cair no meio, comeca o arquivo de novo (ate o numero de tentativas)."""
         nome_url = self._limpar_nome(unquote(os.path.basename(urlparse(url).path)))
         if nome_url.lower().endswith(self.extensoes) and os.path.exists(os.path.join(pasta, nome_url)):
             return os.path.join(pasta, nome_url), "ja existia", 0
 
+        tentativas = int(self.cfg["download"]["tentativas"])
+        for n in range(1, tentativas + 1):
+            try:
+                return self._baixar_uma_vez(url, pasta, referer)
+            except (requests.ConnectionError, requests.exceptions.ChunkedEncodingError, requests.Timeout, Incompleto) as e:
+                if n == tentativas:
+                    raise
+                espera = min(60, 2 ** n)
+                self.ao_evento({"tipo": "aviso", "msg": f"Download caiu no meio ({type(e).__name__}): "
+                                f"{nome_url} - comecando de novo em {espera}s ({n}/{tentativas - 1})"})
+                self._dormir(espera)
+
+    def _baixar_uma_vez(self, url, pasta, referer):
         r = self._pedir("GET", url, referer=referer, stream=True, timeout=self.cfg["download"]["timeout_arquivo"])
         with r:
             caminho = os.path.join(pasta, self._nome_arquivo(r, r.url))
-            if os.path.exists(caminho):
-                return caminho, "ja existia", 0
+            # o site lista o mesmo arquivo em links diferentes: so uma thread baixa cada arquivo
+            with self._trava_nomes:
+                if caminho in self._baixando or os.path.exists(caminho):
+                    return caminho, "ja existia", 0
+                self._baixando.add(caminho)
             tmp = f"{caminho}.{threading.get_ident()}.part"
             total = 0
             self._partes.add(tmp)
@@ -373,15 +396,28 @@ class Robo:
                         total += len(bloco)
                 esperado = r.headers.get("Content-Length")
                 if esperado and esperado.isdigit() and int(esperado) != total and not r.headers.get("Content-Encoding"):
-                    raise IOError(f"arquivo incompleto ({total} de {esperado} bytes)")
-                os.replace(tmp, caminho)
+                    raise Incompleto(f"arquivo incompleto ({total} de {esperado} bytes)")
+                self._mover(tmp, caminho)
             finally:
                 try:
                     if os.path.exists(tmp):
                         os.remove(tmp)
                 finally:
                     self._partes.discard(tmp)
+                    with self._trava_nomes:
+                        self._baixando.discard(caminho)
             return caminho, "baixado", total
+
+    def _mover(self, tmp, caminho):
+        """os.replace com novas tentativas: no Windows o antivirus as vezes segura o arquivo por um instante."""
+        for n in range(10):
+            try:
+                os.replace(tmp, caminho)
+                return
+            except PermissionError:
+                if n == 9:
+                    raise
+                self._dormir(0.5)
 
     # ------------------------------------------------------------ execucao
     def executar(self, console, inicio=1, fim=None, so_links=False):
