@@ -221,6 +221,23 @@ input[type=range] { accent-color: var(--acento); width: 100%; height: 22px; }
 .rodape-tabela { color: var(--apagado); font-size: 12px; padding: 10px 16px; margin: 0; }
 .rodape-tabela:empty { display: none; }
 
+/* ------------------------------------------------------------ escolher jogos */
+.tabela-escolher th:nth-child(1) { width: 52px; } .tabela-escolher th:nth-child(2) { width: auto; }
+.tabela-escolher th:nth-child(3) { width: 140px; } .tabela-escolher th:nth-child(4) { width: 130px; }
+.tabela-escolher th.num { text-align: right; }
+.tabela-escolher input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--acento); cursor: pointer; display: block; }
+.tabela-escolher tbody tr { cursor: pointer; }
+.tabela-escolher tr.marcado td { background: var(--acento-fundo); }
+.tabela-escolher .apagado { color: var(--apagado); }
+.mais { text-align: center; padding: 14px; }
+.barra-selecao {
+  position: sticky; bottom: 16px; margin-top: 16px; display: flex; align-items: center; gap: 10px; z-index: 5;
+  background: #232834; border: 1px solid var(--borda-forte); border-radius: var(--raio); padding: 12px 16px; box-shadow: 0 12px 32px rgba(0,0,0,.4);
+}
+.barra-selecao > div { flex: 1; min-width: 0; }
+.barra-selecao .dica { color: var(--suave); }
+.barra-selecao .falta { color: var(--erro-texto); }
+
 /* ------------------------------------------------------------ configuracoes */
 .grade-config { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .grade-config .largo { grid-column: 1 / -1; }

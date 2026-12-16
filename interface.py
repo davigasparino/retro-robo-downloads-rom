@@ -6,6 +6,7 @@ Interface do robo. Roda um servidor so na sua maquina (127.0.0.1) e abre o naveg
 
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -114,6 +115,7 @@ class Tarefa:
 
 tarefa = Tarefa()
 _cache_consoles = {"lista": None, "base": None}
+_cache_tamanhos = {}  # url do jogo -> bytes
 
 
 # ---------------------------------------------------------------- seguranca
@@ -278,6 +280,75 @@ def _ultimos_por_jogo(cfg):
     for linha in ler_relatorio(cfg):
         ultimos[linha["url_jogo"]] = linha
     return list(ultimos.values())
+
+
+# ---------------------------------------------------------------- escolher jogos
+@app.post("/api/jogos")
+def jogos():
+    """Uma pagina da listagem, marcando o que ja esta na pasta de destino."""
+    dados = request.get_json()
+    cfg = config.carregar()
+    console = str(dados.get("console") or "").strip()
+    if not console:
+        return erro("escolha um console")
+    try:
+        lista, ultima = Robo(cfg).jogos_da_pagina(console, int(dados.get("pagina") or 1))
+    except Exception as e:
+        return erro(f"nao consegui ler a lista de jogos: {e}")
+    arquivos = {l["url_jogo"]: l["arquivo"] for l in ler_relatorio(cfg) if l["arquivo"]}
+    for j in lista:
+        j["baixado"] = os.path.exists(arquivos.get(j["url"], ""))
+        j["bytes"] = _cache_tamanhos.get(j["url"])
+    return jsonify({"jogos": lista, "ultima": ultima})
+
+
+@app.post("/api/tamanho")
+def tamanho():
+    url = str(request.get_json().get("url") or "")
+    robo = Robo(config.carregar())
+    if not robo.url_de_jogo(url):
+        return erro("esse link nao e de um jogo do site configurado")
+    if url not in _cache_tamanhos:
+        try:
+            valor = robo.tamanho(url)
+        except Exception as e:
+            return erro(f"nao consegui ver o tamanho: {e}")
+        if valor is None:
+            return jsonify({"bytes": None})
+        _cache_tamanhos[url] = valor
+    return jsonify({"bytes": _cache_tamanhos[url]})
+
+
+@app.get("/api/espaco")
+def espaco():
+    pasta = config.carregar()["download"]["pasta"]
+    try:
+        os.makedirs(pasta, exist_ok=True)
+        return jsonify({"livre": shutil.disk_usage(pasta).free})
+    except OSError as e:
+        return erro(f"nao consegui ver o espaco livre: {e}")
+
+
+@app.post("/api/baixar-escolhidos")
+def baixar_escolhidos():
+    dados = request.get_json()
+    try:
+        cfg = _cfg_da_execucao(dados)
+        robo = Robo(cfg)
+        itens = {str(j["url"]): int(j["pagina"]) for j in dados.get("jogos") or []}
+    except (KeyError, TypeError, ValueError) as e:
+        detalhes = e.args[0] if e.args and isinstance(e.args[0], list) else [str(e)]
+        return jsonify({"erro": "dados invalidos", "detalhes": detalhes}), 400
+    if not itens:
+        return erro("escolha pelo menos um jogo")
+    if not all(robo.url_de_jogo(u) for u in itens):
+        return erro("tem link na lista que nao e de um jogo do site configurado")
+    try:
+        tarefa.iniciar(cfg, "escolhidos", {"console": str(dados.get("console") or ""),
+                                           "itens": [(p, u) for u, p in itens.items()]}, False)
+    except RuntimeError as e:
+        return erro(str(e), 409)
+    return jsonify({"ok": True, "total": len(itens)})
 
 
 @app.post("/api/repetir-erros")

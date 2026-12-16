@@ -77,6 +77,7 @@ function mostrarTela(nome) {
   $$(".tela").forEach((s) => s.classList.toggle("ativa", s.id === `tela-${nome}`));
   history.replaceState(null, "", `#${nome}`);
   if (nome === "historico") carregarHistorico();
+  if (nome === "escolher") atualizarEspaco();
   if (nome === "config") preencherConfig();
 }
 $$(".nav").forEach((b) => b.addEventListener("click", () => mostrarTela(b.dataset.tela)));
@@ -95,7 +96,7 @@ async function carregarConfig() {
 }
 
 async function carregarConsoles() {
-  const sel = $("#console"), teste = $("#cfg-console-teste");
+  const sel = $("#console"), teste = $("#cfg-console-teste"), escolher = $("#e-console");
   sel.replaceChildren(el("option", { text: "Carregando consoles…", value: "" }));
   try {
     const r = await api("/api/consoles");
@@ -110,6 +111,9 @@ async function carregarConsoles() {
   teste.replaceChildren(...opcoes());
   sel.value = consoles.some((c) => c.id === atual) ? atual : (consoles[0] || {}).id || "";
   teste.value = sel.value;
+  const anterior = escolher.value;
+  escolher.replaceChildren(...opcoes());
+  escolher.value = consoles.some((c) => c.id === anterior) ? anterior : sel.value;
 }
 
 $("#abrir-pasta").addEventListener("click", () => api("/api/abrir-pasta", {}).catch(falha));
@@ -227,10 +231,11 @@ function desenharEstado(e) {
   $("#btn-pausar span").textContent = e.pausado ? "Retomar" : "Pausar";
   $("#btn-pausar svg").innerHTML = e.pausado ? '<path d="M7 5v14l12-7z"/>' : '<path d="M8 5v14M16 5v14"/>';
   $("#btn-repetir").disabled = e.rodando;
+  desenharSelecao();
 
   // estimativa de total: jogos ja listados + paginas que faltam ler x media por pagina
   let total = 0;
-  if (e.modo === "lista") total = e.total_lista;
+  if (e.modo === "lista" || e.modo === "escolhidos") total = e.total_lista;
   else if (e.fim != null && e.inicio != null) {
     const paginas = e.fim - e.inicio + 1;
     const media = e.paginas_lidas ? e.jogos_listados / e.paginas_lidas : 30;
@@ -255,7 +260,7 @@ function desenharEstado(e) {
     $("#prog-titulo").textContent = e.rodando ? `${e.pausado ? "Pausado · " : ""}${acao} ${nome}`.trim() : `${titulos[e.motivo] || "Terminou"} · ${nome}`;
     const partes = [];
     if (e.modo === "paginas" && e.fim != null) partes.push(`página ${e.pagina_atual ?? e.inicio} de ${e.fim}`);
-    partes.push(`${numero(e.processados)}${total ? ` de ~${numero(total)}` : ""} jogos`);
+    partes.push(`${numero(e.processados)}${total ? ` de ${e.modo === "paginas" ? "~" : ""}${numero(total)}` : ""} jogos`);
     if (!e.rodando && e.msg) partes.push(e.msg);
     $("#prog-sub").textContent = partes.join(" · ");
   }
@@ -294,6 +299,212 @@ function sondar() {
   clearTimeout(sondando);
   atualizar().finally(() => { sondando = setTimeout(sondar, ultimoEstado?.rodando ? 700 : 2500); });
 }
+
+// ------------------------------------------------------------ escolher jogos
+const E_LOTE = 200;       // linhas desenhadas por vez
+const E_SIMULTANEOS = 4;  // consultas ao site ao mesmo tempo
+let eJogos = [];          // {url, titulo, pagina, baixado, bytes, erro}
+let eMarcados = new Set();
+let eConsole = "";
+let eLimite = E_LOTE;
+let eLivre = null;
+let eRodada = 0;          // muda a cada listagem: respostas da anterior sao ignoradas
+let eFila = [];
+let eAtivos = 0;
+const eLinhas = new Map();
+
+const eFiltrados = () => {
+  const q = $("#e-busca").value.trim().toLowerCase();
+  return q ? eJogos.filter((j) => j.titulo.toLowerCase().includes(q)) : eJogos;
+};
+
+async function atualizarEspaco() {
+  try { eLivre = (await api("/api/espaco")).livre; } catch { eLivre = null; }
+  desenharSelecao();
+}
+
+function pedirTamanho(j, urgente) {
+  if (j.bytes != null || j.pedindo || j.erro) return;
+  const i = eFila.indexOf(j);
+  if (i >= 0) { if (!urgente) return; eFila.splice(i, 1); }
+  if (urgente) eFila.unshift(j); else eFila.push(j);
+  andarFila();
+}
+
+function andarFila() {
+  while (eAtivos < E_SIMULTANEOS && eFila.length) {
+    const j = eFila.shift(), rodada = eRodada;
+    j.pedindo = true;
+    eAtivos++;
+    api("/api/tamanho", { url: j.url })
+      .then((r) => { j.bytes = r.bytes; if (r.bytes == null) j.erro = "o site não informa o tamanho"; })
+      .catch((e) => { j.erro = e.message; })
+      .finally(() => {
+        j.pedindo = false;
+        eAtivos--;
+        if (rodada === eRodada) { desenharLinha(j); desenharSelecao(); }
+        andarFila();
+      });
+  }
+}
+
+// so busca o tamanho das linhas que aparecem na tela
+const eVisiveis = new IntersectionObserver((entradas) => {
+  for (const x of entradas) {
+    if (x.isIntersecting) pedirTamanho(x.target.jogo);
+    else if (!eMarcados.has(x.target.jogo.url)) eFila = eFila.filter((j) => j !== x.target.jogo);
+  }
+}, { rootMargin: "100px" });
+
+function desenharLinha(j) {
+  const tr = eLinhas.get(j.url);
+  if (!tr) return;
+  const marcado = eMarcados.has(j.url);
+  tr.classList.toggle("marcado", marcado);
+  $("input", tr).checked = marcado;
+  const td = tr.lastChild;
+  td.textContent = j.bytes != null ? tamanho(j.bytes) : j.erro ? "não deu" : "…";
+  td.title = j.erro ? `${j.erro} (clique para tentar de novo)` : "";
+  td.classList.toggle("apagado", j.bytes == null);
+}
+
+function marcar(j, sim) {
+  if (sim) { eMarcados.add(j.url); pedirTamanho(j, true); } else eMarcados.delete(j.url);
+  desenharLinha(j);
+}
+
+function criarLinha(j) {
+  const caixa = el("input", { type: "checkbox", "aria-label": `Marcar ${j.titulo}` });
+  const tr = el("tr", {},
+    el("td", {}, caixa),
+    el("td", { text: j.titulo, title: j.titulo }),
+    el("td", {}, j.baixado ? el("span", { class: "selo" }, icone("ok"), "Já baixado") : null),
+    el("td", { class: "num" }));
+  tr.jogo = j;
+  tr.addEventListener("click", (ev) => {
+    if (ev.target === tr.lastChild && j.erro) { j.erro = ""; desenharLinha(j); pedirTamanho(j, true); return; }
+    marcar(j, ev.target === caixa ? caixa.checked : !eMarcados.has(j.url));
+    desenharSelecao();
+  });
+  return tr;
+}
+
+function desenharJogos() {
+  const lista = eFiltrados(), mostrar = lista.slice(0, eLimite);
+  eVisiveis.disconnect();
+  eFila = eFila.filter((j) => eMarcados.has(j.url));
+  const trs = mostrar.map((j) => {
+    if (!eLinhas.has(j.url)) eLinhas.set(j.url, criarLinha(j));
+    desenharLinha(j);
+    return eLinhas.get(j.url);
+  });
+  $("#e-linhas").replaceChildren(...trs);
+  trs.forEach((tr) => eVisiveis.observe(tr));
+  $("#e-vazio").hidden = lista.length > 0;
+  if (eJogos.length) $("#e-vazio").textContent = "Nenhum jogo com esse nome.";
+  $("#e-mais-caixa").hidden = lista.length <= eLimite;
+  $("#e-mais").textContent = `Mostrar mais (faltam ${numero(lista.length - mostrar.length)})`;
+  desenharSelecao();
+}
+
+function desenharSelecao() {
+  const marcados = eJogos.filter((j) => eMarcados.has(j.url));
+  const novos = marcados.filter((j) => !j.baixado);
+  const soma = novos.reduce((t, j) => t + (j.bytes || 0), 0);
+  const semTamanho = novos.filter((j) => j.bytes == null).length;
+  const n = marcados.length;
+  $("#e-resumo").textContent = n
+    ? `${numero(n)} ${n === 1 ? "jogo marcado" : "jogos marcados"} · ${semTamanho ? "pelo menos " : ""}${tamanho(soma)}`
+    : "Nenhum jogo marcado";
+  const naoCabe = eLivre != null && soma > eLivre;
+  const partes = [];
+  if (eLivre != null) partes.push(`${tamanho(eLivre)} livres no disco${naoCabe ? ": não cabe" : ""}`);
+  if (semTamanho) partes.push(`${numero(semTamanho)} ainda sem tamanho`);
+  if (n > novos.length) partes.push(`${numero(n - novos.length)} já ${n - novos.length === 1 ? "baixado" : "baixados"}`);
+  $("#e-espaco").textContent = partes.join(" · ");
+  $("#e-espaco").classList.toggle("falta", naoCabe);
+  $("#e-baixar").disabled = !n || !!ultimoEstado?.rodando;
+  $("#e-baixar").title = ultimoEstado?.rodando ? "Espere o download atual terminar" : "";
+  $("#e-limpar").disabled = !n;
+  const lista = eFiltrados(), nLista = lista.filter((j) => eMarcados.has(j.url)).length;
+  const todos = $("#e-todos");
+  todos.disabled = !lista.length;
+  todos.checked = !!lista.length && nLista === lista.length;
+  todos.indeterminate = nLista > 0 && nLista < lista.length;
+  return { novos, soma, semTamanho, naoCabe };
+}
+
+$("#e-listar").addEventListener("click", (e) => ocupado(e.currentTarget, async () => {
+  const rodada = ++eRodada, console_ = $("#e-console").value;
+  eConsole = console_;
+  eJogos = []; eMarcados = new Set(); eFila = []; eLinhas.clear(); eLimite = E_LOTE;
+  $("#e-busca").value = "";
+  $("#e-vazio").textContent = "Carregando…";
+  desenharJogos();
+  atualizarEspaco();
+  const vistos = new Set(), falhas = [];
+  const ler = async (pagina) => {
+    const r = await api("/api/jogos", { console: console_, pagina });
+    if (rodada !== eRodada) return r;
+    for (const j of r.jogos) if (!vistos.has(j.url)) { vistos.add(j.url); eJogos.push({ ...j, pagina }); }
+    eJogos.sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR", { numeric: true }));
+    return r;
+  };
+  try {
+    const { ultima } = await ler(1);
+    let proxima = 2, lidas = 1;
+    const mostrar = () => {
+      if (rodada !== eRodada) return;
+      $("#e-info").textContent = lidas < ultima ? `Lendo página ${numero(lidas)} de ${numero(ultima)}…` : `${numero(eJogos.length)} jogos`;
+      desenharJogos();
+    };
+    mostrar();
+    await Promise.all(Array.from({ length: E_SIMULTANEOS }, async () => {
+      while (proxima <= ultima && rodada === eRodada) {
+        const p = proxima++;
+        try { await ler(p); } catch { falhas.push(p); }
+        lidas++;
+        mostrar();
+      }
+    }));
+    if (rodada === eRodada && falhas.length) aviso(`Não consegui ler ${falhas.length === 1 ? "a página" : "as páginas"} ${falhas.sort((a, b) => a - b).join(", ")}. Clique em Listar jogos para tentar de novo.`, "aviso", 8000);
+    if (rodada === eRodada && !eJogos.length) $("#e-vazio").textContent = "O site não devolveu nenhum jogo para esse console.";
+  } catch (err) {
+    $("#e-vazio").textContent = "Não deu para carregar a lista.";
+    falha(err);
+  }
+}));
+$("#e-busca").addEventListener("input", () => { eLimite = E_LOTE; desenharJogos(); });
+$("#e-mais").addEventListener("click", () => { eLimite += E_LOTE; desenharJogos(); });
+$("#e-todos").addEventListener("change", (e) => { eFiltrados().forEach((j) => marcar(j, e.target.checked)); desenharSelecao(); });
+$("#e-limpar").addEventListener("click", () => {
+  const antes = eJogos.filter((j) => eMarcados.has(j.url));
+  eMarcados.clear();
+  antes.forEach(desenharLinha);
+  desenharSelecao();
+});
+$("#e-baixar").addEventListener("click", async (e) => {
+  const botao = e.currentTarget;
+  await atualizarEspaco();
+  const s = desenharSelecao();
+  if (s.naoCabe && !confirm(`Os jogos marcados somam ${tamanho(s.soma)}, mas só há ${tamanho(eLivre)} livres no disco. Baixar mesmo assim?`)) return;
+  if (!s.naoCabe && s.semTamanho && !confirm(`Ainda não sei o tamanho de ${numero(s.semTamanho)} dos jogos marcados, então não dá para garantir que cabem no disco. Baixar mesmo assim?`)) return;
+  ocupado(botao, async () => {
+    try {
+      const r = await api("/api/baixar-escolhidos", {
+        console: eConsole,
+        jogos: eJogos.filter((j) => eMarcados.has(j.url)).map((j) => ({ url: j.url, pagina: j.pagina })),
+        paralelo: +$("#paralelo").value,
+        espera: +$("#espera").value,
+      });
+      eFila = [];
+      aviso(`Baixando ${numero(r.total)} ${r.total === 1 ? "jogo" : "jogos"}.`);
+      logLimpo();
+      mostrarTela("download");
+      atualizar();
+    } catch (err) { falha(err); }
+  });
+});
 
 // ------------------------------------------------------------ historico
 let hStatus = "";
@@ -454,7 +665,7 @@ $("#cfg-testar").addEventListener("click", (e) => ocupado(e.currentTarget, async
     await carregarConfig();
   } catch (e) { falha(e); return; }
   const tela = location.hash.slice(1);
-  if (["download", "historico", "config"].includes(tela)) mostrarTela(tela);
+  if (["download", "escolher", "historico", "config"].includes(tela)) mostrarTela(tela);
   carregarConsoles();
   sondar();
 })();

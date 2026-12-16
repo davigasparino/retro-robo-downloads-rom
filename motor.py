@@ -180,6 +180,33 @@ class Robo:
                 links.append(href)
         return links, s
 
+    def jogos_da_pagina(self, console, pagina):
+        """Jogos de uma pagina da listagem, com titulo. Devolve (lista de {url, titulo}, ultima pagina)."""
+        links, s = self.links_dos_jogos(console, pagina)
+        titulos = {}
+        for a in s.find_all("a", href=True):
+            href = urljoin(self.base, a["href"])
+            texto = a.get_text(" ", strip=True)
+            if texto and href not in titulos:
+                titulos[href] = texto
+        jogos = [{"url": u, "titulo": titulos.get(u) or u.rstrip("/").rsplit("/", 1)[-1]} for u in links]
+        return jogos, self.ultima_pagina(console, s)
+
+    def url_de_jogo(self, url):
+        """Confere se a URL e mesmo de um jogo do site configurado."""
+        alvo, base = urlparse(url), urlparse(self.base)
+        return (alvo.scheme, alvo.netloc) == (base.scheme, base.netloc) and bool(
+            self._regex("padrao_jogo", console_da_url(url)).search(alvo.path))
+
+    def tamanho(self, url_jogo):
+        """Tamanho do arquivo em bytes, lido do cabecalho (nao baixa). None se o site nao informar."""
+        _, url_arq = self.resolver_download(url_jogo)
+        if not url_arq:
+            raise RuntimeError("link nao encontrado")
+        with self._pedir("GET", url_arq, referer=url_jogo, stream=True) as r:
+            valor = r.headers.get("Content-Length", "")
+        return int(valor) if valor.isdigit() else None
+
     def ultima_pagina(self, console, sopa=None):
         """Le a paginacao (o site nao da erro em pagina que nao existe: repete a ultima)."""
         if sopa is None:

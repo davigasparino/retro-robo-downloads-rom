@@ -23,6 +23,7 @@ A interface só aceita conexões do próprio computador.
 ### Telas
 
 - **Download:** console (a lista vem do site), página inicial e final ou "até a última página", downloads ao mesmo tempo, espera entre visitas. Botões para iniciar, pausar/retomar e parar. Mostra progresso, ritmo, tempo que falta e cada jogo processado.
+- **Escolher jogos:** lista os jogos de um console com o tamanho de cada um, para marcar só os que você quer. Mostra a soma dos marcados e o espaço livre no disco. Útil para consoles com arquivos grandes, como o PS2.
 - **Histórico:** último resultado de cada jogo, com filtro por console, resultado e busca. O botão "Tentar de novo os erros" refaz só os jogos que deram erro ou ficaram sem link.
 - **Configurações:** pasta de destino (com botão "Escolher…" que abre a janela de pastas do sistema), velocidade, tentativas, tempos limite, extensões aceitas e as URLs e padrões do site. O botão "Testar com estes valores" confere se o robô ainda acha os jogos e o link de download antes de salvar.
 

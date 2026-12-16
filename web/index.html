@@ -18,6 +18,7 @@
     </div>
     <nav>
       <button class="nav ativo" data-tela="download"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download</button>
+      <button class="nav" data-tela="escolher"><svg viewBox="0 0 24 24"><path d="m4 6 1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/></svg>Escolher jogos</button>
       <button class="nav" data-tela="historico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Histórico</button>
       <button class="nav" data-tela="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg>Configurações</button>
     </nav>
@@ -116,6 +117,35 @@
             <p id="log-vazio" class="vazio">Os jogos aparecem aqui conforme são processados.</p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ================================================= ESCOLHER JOGOS -->
+    <section id="tela-escolher" class="tela">
+      <header class="cabecalho">
+        <div><h1>Escolher jogos</h1><p>Marque só o que você quer baixar. O tamanho aparece aos poucos, conforme você rola a lista.</p></div>
+      </header>
+      <div class="filtros">
+        <select id="e-console" aria-label="Console"></select>
+        <button id="e-listar" class="botao">Listar jogos</button>
+        <span id="e-info" class="dica" role="status"></span>
+        <input id="e-busca" type="search" placeholder="Buscar jogo…" aria-label="Buscar jogo">
+      </div>
+      <div class="cartao tabela-cartao">
+        <table class="tabela tabela-escolher">
+          <thead><tr>
+            <th><input id="e-todos" type="checkbox" aria-label="Marcar todos os jogos da busca atual" disabled></th>
+            <th>Jogo</th><th>Situação</th><th class="num">Tamanho</th>
+          </tr></thead>
+          <tbody id="e-linhas"></tbody>
+        </table>
+        <p id="e-vazio" class="vazio">Escolha o console e clique em Listar jogos.</p>
+        <div id="e-mais-caixa" class="mais" hidden><button id="e-mais" class="botao pequeno">Mostrar mais</button></div>
+      </div>
+      <div class="barra-selecao">
+        <div><strong id="e-resumo">Nenhum jogo marcado</strong><small id="e-espaco" class="dica"></small></div>
+        <button id="e-limpar" class="botao fantasma" disabled>Desmarcar tudo</button>
+        <button id="e-baixar" class="botao primario" disabled><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>Baixar marcados</button>
       </div>
     </section>
 
